@@ -109,7 +109,7 @@ jobs:
           ARGS=(-input=false "-var-file=env/$LINGKUNGAN.tfvars" -out=rencana.tfplan)
           if [ "$AKSI" = "bongkar" ]; then ARGS+=(-destroy); fi
           tofu -chdir="$STACK" plan "${ARGS[@]}"
-          tofu -chdir="$STACK" show -json rencana.tfplan > rencana.plan.json
+          tofu -chdir="$STACK" show -json rencana.tfplan > "$STACK/rencana.plan.json"
           tofu -chdir="$STACK" show -no-color rencana.tfplan | tail -n 40 >> "$GITHUB_STEP_SUMMARY"
       - name: Gerbang kebijakan (Conftest)
         run: conftest test "$STACK/rencana.plan.json" --policy policy --namespace m07

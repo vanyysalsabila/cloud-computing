@@ -65,12 +65,235 @@ locals {
   awalan = "koma-${var.nim}-m07"
 }
 
-# TODO E.1  aws_iam_openid_connect_provider.github (url token.actions.githubusercontent.com,
-#           client_id_list sts.amazonaws.com)
-# TODO E.1  aws_iam_role.pipeline ("koma-${var.nim}-pipeline", sesi maks. 3600): trust Federated ke provider,
-#           sts:AssumeRoleWithWebIdentity, aud = sts.amazonaws.com, sub hanya
-#           repo:<github_repo>:ref:refs/heads/main dan repo:<github_repo>:pull_request
-# TODO E.1  aws_iam_role_policy.pipeline "koma-pipeline-m07": tujuh pernyataan di naskah (StateM07,
-#           DaftarState, JalurM07, RoleFungsi, SerahkanRoleKeLambda, PemetaanAntrean,
-#           TagPemetaanAntrean, BacaTanpaBatasResource)
-# TODO E.1  output role_arn dan oidc_provider_arn
+resource "aws_iam_openid_connect_provider" "github" {
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+  thumbprint_list = [
+    "6938fd4d98bab03faadb97b34396831e3780aea1",
+    "1c58a3a8518e8759bf075b76b750d4f2df264fcd",
+  ]
+}
+
+data "aws_iam_policy_document" "pipeline_percaya" {
+  statement {
+    sid     = "GitHubOIDC"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values = [
+        "repo:${var.github_repo}:ref:refs/heads/main",
+        "repo:${var.github_repo}:pull_request",
+      ]
+    }
+  }
+}
+
+resource "aws_iam_role" "pipeline" {
+  name                 = "koma-${var.nim}-pipeline"
+  max_session_duration = 3600
+  assume_role_policy   = data.aws_iam_policy_document.pipeline_percaya.json
+}
+
+data "aws_iam_policy_document" "pipeline_m07" {
+  statement {
+    sid = "StateM07"
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject",
+    ]
+    resources = [
+      "arn:aws:s3:::koma-${var.nim}-tfstate-${local.akun}/m07/*",
+    ]
+  }
+
+  statement {
+    sid       = "DaftarState"
+    actions   = ["s3:ListBucket"]
+    resources = ["arn:aws:s3:::koma-${var.nim}-tfstate-${local.akun}"]
+  }
+
+  statement {
+    sid = "JalurM07"
+    actions = [
+      "s3:CreateBucket",
+      "s3:DeleteBucket",
+      "s3:ListBucket",
+      "s3:GetBucketLocation",
+      "s3:GetBucketPolicy",
+      "s3:GetBucketAcl",
+      "s3:GetBucketCORS",
+      "s3:GetBucketWebsite",
+      "s3:GetBucketVersioning",
+      "s3:GetAccelerateConfiguration",
+      "s3:GetBucketRequestPayment",
+      "s3:GetBucketLogging",
+      "s3:GetLifecycleConfiguration",
+      "s3:PutLifecycleConfiguration",
+      "s3:GetReplicationConfiguration",
+      "s3:GetEncryptionConfiguration",
+      "s3:PutEncryptionConfiguration",
+      "s3:GetBucketObjectLockConfiguration",
+      "s3:GetBucketTagging",
+      "s3:PutBucketTagging",
+      "s3:GetBucketPublicAccessBlock",
+      "s3:PutBucketPublicAccessBlock",
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject",
+      "s3:ListBucketVersions",
+      "s3:DeleteObjectVersion",
+      "sns:CreateTopic",
+      "sns:DeleteTopic",
+      "sns:GetTopicAttributes",
+      "sns:SetTopicAttributes",
+      "sns:Subscribe",
+      "sns:Unsubscribe",
+      "sns:GetSubscriptionAttributes",
+      "sns:SetSubscriptionAttributes",
+      "sns:ListSubscriptionsByTopic",
+      "sns:ListTagsForResource",
+      "sns:TagResource",
+      "sns:UntagResource",
+      "sns:GetDataProtectionPolicy",
+      "sns:PutDataProtectionPolicy",
+      "sqs:CreateQueue",
+      "sqs:DeleteQueue",
+      "sqs:GetQueueUrl",
+      "sqs:GetQueueAttributes",
+      "sqs:SetQueueAttributes",
+      "sqs:ListQueueTags",
+      "sqs:TagQueue",
+      "sqs:UntagQueue",
+      "sqs:PurgeQueue",
+      "lambda:CreateFunction",
+      "lambda:DeleteFunction",
+      "lambda:GetFunction",
+      "lambda:GetFunctionConfiguration",
+      "lambda:GetFunctionCodeSigningConfig",
+      "lambda:ListVersionsByFunction",
+      "lambda:UpdateFunctionCode",
+      "lambda:UpdateFunctionConfiguration",
+      "lambda:TagResource",
+      "lambda:UntagResource",
+      "lambda:ListTags",
+      "lambda:GetRuntimeManagementConfig",
+      "logs:CreateLogGroup",
+      "logs:DeleteLogGroup",
+      "logs:PutRetentionPolicy",
+      "logs:DeleteRetentionPolicy",
+      "logs:TagResource",
+      "logs:UntagResource",
+      "logs:ListTagsForResource",
+      "budgets:ViewBudget",
+      "budgets:ModifyBudget",
+      "budgets:DescribeBudgetAction",
+      "budgets:TagResource",
+      "budgets:UntagResource",
+      "budgets:ListTagsForResource",
+    ]
+    resources = [
+      "arn:aws:s3:::${local.awalan}-*",
+      "arn:aws:s3:::${local.awalan}-*/*",
+      "arn:aws:sns:${var.region}:${local.akun}:${local.awalan}-*",
+      "arn:aws:sqs:${var.region}:${local.akun}:${local.awalan}-*",
+      "arn:aws:lambda:${var.region}:${local.akun}:function:${local.awalan}-*",
+      "arn:aws:logs:${var.region}:${local.akun}:log-group:/aws/lambda/${local.awalan}-*",
+      "arn:aws:logs:${var.region}:${local.akun}:log-group:/aws/lambda/${local.awalan}-*:*",
+      "arn:aws:budgets::${local.akun}:budget/${local.awalan}-*",
+    ]
+  }
+
+  statement {
+    sid = "RoleFungsi"
+    actions = [
+      "iam:CreateRole",
+      "iam:DeleteRole",
+      "iam:GetRole",
+      "iam:UpdateRole",
+      "iam:UpdateAssumeRolePolicy",
+      "iam:ListRolePolicies",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListInstanceProfilesForRole",
+      "iam:GetRolePolicy",
+      "iam:PutRolePolicy",
+      "iam:DeleteRolePolicy",
+      "iam:TagRole",
+      "iam:UntagRole",
+    ]
+    resources = ["arn:aws:iam::${local.akun}:role/${local.awalan}-*"]
+  }
+
+  statement {
+    sid       = "SerahkanRoleKeLambda"
+    actions   = ["iam:PassRole"]
+    resources = ["arn:aws:iam::${local.akun}:role/${local.awalan}-*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["lambda.amazonaws.com"]
+    }
+  }
+
+  statement {
+    sid = "PemetaanAntrean"
+    actions = [
+      "lambda:CreateEventSourceMapping",
+      "lambda:DeleteEventSourceMapping",
+      "lambda:GetEventSourceMapping",
+      "lambda:UpdateEventSourceMapping",
+    ]
+    resources = ["arn:aws:lambda:${var.region}:${local.akun}:event-source-mapping:*"]
+  }
+
+  statement {
+    sid = "TagPemetaanAntrean"
+    actions = [
+      "lambda:TagResource",
+      "lambda:UntagResource",
+      "lambda:ListTags",
+    ]
+    resources = ["arn:aws:lambda:${var.region}:${local.akun}:event-source-mapping:*"]
+  }
+
+  statement {
+    sid = "BacaTanpaBatasResource"
+    actions = [
+      "logs:DescribeLogGroups",
+      "lambda:ListEventSourceMappings",
+      "sns:ListSubscriptions",
+      "sqs:ListQueues",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "pipeline" {
+  name   = "koma-pipeline-m07"
+  role   = aws_iam_role.pipeline.id
+  policy = data.aws_iam_policy_document.pipeline_m07.json
+}
+
+output "role_arn" {
+  description = "ARN role OIDC pipeline GitHub Actions"
+  value       = aws_iam_role.pipeline.arn
+}
+
+output "oidc_provider_arn" {
+  description = "ARN provider OIDC GitHub Actions"
+  value       = aws_iam_openid_connect_provider.github.arn
+}

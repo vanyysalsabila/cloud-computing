@@ -57,29 +57,25 @@ resource "aws_sqs_queue" "antrean" {
   }
 }
 
-data "aws_iam_policy_document" "antrean_dari_topik" {
-  statement {
-    sid     = "IzinkanDariTopik"
-    actions = ["sqs:SendMessage"]
-
-    principals {
-      type        = "Service"
-      identifiers = ["sns.amazonaws.com"]
-    }
-
-    resources = [aws_sqs_queue.antrean.arn]
-
-    condition {
-      test     = "ArnEquals"
-      variable = "aws:SourceArn"
-      values   = [aws_sns_topic.pesanan.arn]
-    }
-  }
-}
-
 resource "aws_sqs_queue_policy" "dari_topik" {
   queue_url = aws_sqs_queue.antrean.id
-  policy    = data.aws_iam_policy_document.antrean_dari_topik.json
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid       = "IzinkanDariTopik"
+        Effect    = "Allow"
+        Principal = { Service = "sns.amazonaws.com" }
+        Action    = "sqs:SendMessage"
+        Resource  = aws_sqs_queue.antrean.arn
+        Condition = {
+          ArnEquals = {
+            "aws:SourceArn" = aws_sns_topic.pesanan.arn
+          }
+        }
+      }
+    ]
+  })
 }
 
 resource "aws_sns_topic_subscription" "antrean" {
@@ -144,58 +140,58 @@ resource "aws_cloudwatch_log_group" "pengarsip" {
   }
 }
 
-data "aws_iam_policy_document" "lambda_percaya" {
-  statement {
-    actions = ["sts:AssumeRole"]
-
-    principals {
-      type        = "Service"
-      identifiers = ["lambda.amazonaws.com"]
-    }
-  }
-}
-
 resource "aws_iam_role" "pengarsip" {
-  name               = "${var.awalan}-pengarsip"
-  assume_role_policy = data.aws_iam_policy_document.lambda_percaya.json
+  name = "${var.awalan}-pengarsip"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect    = "Allow"
+        Principal = { Service = "lambda.amazonaws.com" }
+        Action    = "sts:AssumeRole"
+      }
+    ]
+  })
 
   tags = {
     peran = "role-pengarsip"
   }
 }
 
-data "aws_iam_policy_document" "pengarsip_minimal" {
-  statement {
-    sid = "AmbilPesan"
-    actions = [
-      "sqs:ReceiveMessage",
-      "sqs:DeleteMessage",
-      "sqs:GetQueueAttributes",
-      "sqs:ChangeMessageVisibility",
-    ]
-    resources = [local.arn_antrean]
-  }
-
-  statement {
-    sid       = "TulisArsip"
-    actions   = ["s3:PutObject"]
-    resources = ["${aws_s3_bucket.arsip.arn}/arsip/*"]
-  }
-
-  statement {
-    sid = "TulisLog"
-    actions = [
-      "logs:CreateLogStream",
-      "logs:PutLogEvents",
-    ]
-    resources = ["${local.arn_log}:*"]
-  }
-}
-
 resource "aws_iam_role_policy" "pengarsip" {
-  name   = "pengarsip-minimal"
-  role   = aws_iam_role.pengarsip.id
-  policy = data.aws_iam_policy_document.pengarsip_minimal.json
+  name = "pengarsip-minimal"
+  role = aws_iam_role.pengarsip.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "AmbilPesan"
+        Effect = "Allow"
+        Action = [
+          "sqs:ReceiveMessage",
+          "sqs:DeleteMessage",
+          "sqs:GetQueueAttributes",
+          "sqs:ChangeMessageVisibility",
+        ]
+        Resource = local.arn_antrean
+      },
+      {
+        Sid      = "TulisArsip"
+        Effect   = "Allow"
+        Action   = ["s3:PutObject"]
+        Resource = "${aws_s3_bucket.arsip.arn}/arsip/*"
+      },
+      {
+        Sid    = "TulisLog"
+        Effect = "Allow"
+        Action = [
+          "logs:CreateLogStream",
+          "logs:PutLogEvents",
+        ]
+        Resource = "${local.arn_log}:*"
+      },
+    ]
+  })
 }
 
 data "archive_file" "pengarsip" {
@@ -234,8 +230,8 @@ resource "aws_lambda_function" "pengarsip" {
 }
 
 resource "aws_lambda_event_source_mapping" "antrean" {
-  event_source_arn       = aws_sqs_queue.antrean.arn
-  function_name          = aws_lambda_function.pengarsip.arn
-  batch_size             = 10
+  event_source_arn        = aws_sqs_queue.antrean.arn
+  function_name           = aws_lambda_function.pengarsip.arn
+  batch_size              = 10
   function_response_types = ["ReportBatchItemFailures"]
 }
