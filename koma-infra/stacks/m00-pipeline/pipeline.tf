@@ -44,6 +44,12 @@ variable "github_repo" {
   }
 }
 
+variable "github_repo_oidc_id" {
+  type        = string
+  default     = ""
+  description = "Opsional: format uniqueness ID klaim sub GitHub OIDC (pemilik@id/repo@id)"
+}
+
 provider "aws" {
   region = var.region
   default_tags {
@@ -63,6 +69,16 @@ data "aws_caller_identity" "saya" {}
 locals {
   akun   = data.aws_caller_identity.saya.account_id
   awalan = "koma-${var.nim}-m07"
+  oidc_subs = concat(
+    [
+      "repo:${var.github_repo}:ref:refs/heads/main",
+      "repo:${var.github_repo}:pull_request",
+    ],
+    var.github_repo_oidc_id != "" ? [
+      "repo:${var.github_repo_oidc_id}:ref:refs/heads/main",
+      "repo:${var.github_repo_oidc_id}:pull_request",
+    ] : []
+  )
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
@@ -93,10 +109,7 @@ data "aws_iam_policy_document" "pipeline_percaya" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values = [
-        "repo:${var.github_repo}:ref:refs/heads/main",
-        "repo:${var.github_repo}:pull_request",
-      ]
+      values   = local.oidc_subs
     }
   }
 }
