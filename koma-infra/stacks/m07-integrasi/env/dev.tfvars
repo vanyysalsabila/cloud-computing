@@ -1,6 +1,6 @@
 # Lingkungan dev (G1, G2, G4 kasus kelompok). Di-commit: pipeline memakai berkas yang sama.
 lingkungan   = "dev"
-cost_center  = "CC-101"
+cost_center  = "CC-900"
 data_class   = "internal" # dev diisi data sintetis, bukan salinan produksi
 ukuran       = "kecil"
 retensi_hari = 1
