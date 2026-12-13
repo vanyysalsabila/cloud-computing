@@ -267,7 +267,6 @@ data "aws_iam_policy_document" "pipeline_m07" {
     actions = [
       "lambda:CreateEventSourceMapping",
       "lambda:DeleteEventSourceMapping",
-      "lambda:GetEventSourceMapping",
       "lambda:UpdateEventSourceMapping",
     ]
     resources = ["arn:aws:lambda:${var.region}:${local.akun}:event-source-mapping:*"]
@@ -287,6 +286,7 @@ data "aws_iam_policy_document" "pipeline_m07" {
     sid = "BacaTanpaBatasResource"
     actions = [
       "logs:DescribeLogGroups",
+      "lambda:GetEventSourceMapping",
       "lambda:ListEventSourceMappings",
       "sns:ListSubscriptions",
       "sqs:ListQueues",
