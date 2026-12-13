@@ -70,6 +70,10 @@ resource "aws_lb_target_group" "api" {
     unhealthy_threshold = 3
     matcher             = "200"
   }
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_lb_listener" "http" {
@@ -82,7 +86,7 @@ resource "aws_lb_listener" "http" {
 
     forward {
       dynamic "target_group" {
-        for_each = local.jalur
+        for_each = { for k, v in local.jalur : k => v if k == "stabil" || var.bobot_canary > 0 }
         content {
           arn    = aws_lb_target_group.api[target_group.key].arn
           weight = target_group.key == "canary" ? var.bobot_canary : 100 - var.bobot_canary
