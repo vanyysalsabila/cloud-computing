@@ -47,6 +47,42 @@ provider "aws" {
   }
 }
 
-# TODO A.1  aws_ecr_repository.api ("koma-${var.nim}-m08-api", IMMUTABLE, force_delete, scan_on_push,
-#           tag peran = "registri") dan aws_ecr_lifecycle_policy.api (simpan 5 image terbaru)
-# TODO A.1  output repo_url
+resource "aws_ecr_repository" "api" {
+  name                 = "koma-${var.nim}-m08-api"
+  image_tag_mutability = "IMMUTABLE"
+  force_delete         = true
+
+  image_scanning_configuration {
+    scan_on_push = true
+  }
+
+  tags = {
+    peran = "registri"
+  }
+}
+
+resource "aws_ecr_lifecycle_policy" "api" {
+  repository = aws_ecr_repository.api.name
+
+  policy = jsonencode({
+    rules = [
+      {
+        rulePriority = 1
+        description  = "Simpan 5 image terbaru"
+        selection = {
+          tagStatus   = "any"
+          countType   = "imageCountMoreThan"
+          countNumber = 5
+        }
+        action = {
+          type = "expire"
+        }
+      }
+    ]
+  })
+}
+
+output "repo_url" {
+  description = "URL repositori ECR untuk image layanan Modul 08"
+  value       = aws_ecr_repository.api.repository_url
+}

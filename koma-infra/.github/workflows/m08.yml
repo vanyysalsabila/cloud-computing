@@ -46,6 +46,37 @@ jobs:
           echo "VERSI=$VERSI" >> "$GITHUB_ENV"
       - name: Build image
         run: docker build --build-arg "VERSI=$VERSI" -t "layanan:$VERSI" layanan
-      # TODO A.3  langkah "Uji asap container" (docker run --read-only, /health, /versi = $VERSI)
-      # TODO A.3  langkah OIDC (role pipeline, sesi koma-pipeline-<run_id>), masuk ECR
-      #           (aws-actions/amazon-ecr-login@v2, id: ecr), tolak versi yang sudah ada, lalu dorong
+      - name: Uji asap container
+        run: |
+          trap 'docker rm -f uji-asap >/dev/null 2>&1 || true' EXIT
+          docker run -d --name uji-asap --read-only -p 18080:8080 "layanan:$VERSI"
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:18080/health >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18080/health
+          RESP="$(curl -fsS http://127.0.0.1:18080/versi)"
+          echo "Respon /versi: $RESP"
+          echo "$RESP" | grep -F "\"versi\": \"$VERSI\""
+      - name: Kredensial sementara lewat OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: koma-pipeline-${{ github.run_id }}
+          aws-region: ap-southeast-2
+      - name: Login Amazon ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Tolak versi yang sudah ada di ECR
+        run: |
+          if aws ecr describe-images --repository-name "$REPO" --image-ids "imageTag=$VERSI" >/dev/null 2>&1; then
+            echo "::error::Tag $VERSI sudah ada di $REPO (IMMUTABLE); naikkan layanan/VERSI."
+            exit 1
+          fi
+      - name: Dorong ke ECR
+        run: |
+          URI="${{ steps.ecr.outputs.registry }}/$REPO:$VERSI"
+          docker tag "layanan:$VERSI" "$URI"
+          docker push "$URI"
