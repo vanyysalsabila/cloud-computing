@@ -91,6 +91,66 @@ run "stabil_saja" {
   }
 }
 
-# TODO D.4  run "canary_dua_puluh_persen" (apply, versi_canary 8.1.0, bobot 20): dua layanan, bobot 80/20,
-#           image canary bertag 8.1.0
-# TODO D.4  run penolakan: bobot tanpa versi_canary, skala_maks 4, ukuran besar, versi tidak sah
+run "canary_dua_puluh_persen" {
+  command = apply
+
+  variables {
+    versi_canary = "8.1.0"
+    bobot_canary = 20
+  }
+
+  assert {
+    condition     = length(aws_ecs_service.api) == 2 && length(aws_lb_target_group.api) == 2
+    error_message = "dengan versi_canary harus ada dua layanan dan dua target group"
+  }
+  assert {
+    condition = toset([
+      for tg in aws_lb_listener.http.default_action[0].forward[0].target_group : tg.weight
+    ]) == toset([20, 80])
+    error_message = "bobot forward listener harus 80 (stabil) dan 20 (canary)"
+  }
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.api["canary"].container_definitions)[0].image == "111122223333.dkr.ecr.ap-southeast-2.amazonaws.com/koma-121450001-m08-api:8.1.0"
+    error_message = "image canary memakai tag versi_canary 8.1.0"
+  }
+}
+
+run "bobot_tanpa_canary" {
+  command = plan
+
+  variables {
+    bobot_canary = 20
+  }
+
+  expect_failures = [var.bobot_canary]
+}
+
+run "skala_maks_empat" {
+  command = plan
+
+  variables {
+    skala_maks = 4
+  }
+
+  expect_failures = [var.skala_maks]
+}
+
+run "ukuran_besar" {
+  command = plan
+
+  variables {
+    ukuran = "besar"
+  }
+
+  expect_failures = [var.ukuran]
+}
+
+run "versi_stabil_tak_sah" {
+  command = plan
+
+  variables {
+    versi_stabil = "v8"
+  }
+
+  expect_failures = [var.versi_stabil]
+}
