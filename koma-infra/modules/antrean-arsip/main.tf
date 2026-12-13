@@ -208,7 +208,7 @@ resource "aws_lambda_function" "pengarsip" {
   filename         = data.archive_file.pengarsip.output_path
   source_code_hash = data.archive_file.pengarsip.output_base64sha256
   memory_size      = local.memori[var.ukuran]
-  timeout          = 10
+  timeout          = 45
 
   environment {
     variables = {
