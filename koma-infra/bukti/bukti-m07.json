@@ -1,0 +1,251 @@
+{
+  "skema": "koma-bukti/3",
+  "versi_koma": "3.7.0",
+  "nim": "123450022",
+  "kelompok": "k01",
+  "region": "ap-southeast-2",
+  "akun_sidik": "734d0c06cf00124e",
+  "modul": "m07",
+  "dibuat": "2026-12-13T12:42:48Z",
+  "sumber": "lokal",
+  "hasil": [
+    {
+      "id": "dua_lingkungan",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: jalur belum lengkap di: dev, prod"
+    },
+    {
+      "id": "label_wajib",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: belum ada resource m07"
+    },
+    {
+      "id": "rahasia_hanya_prod",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: data rahasia hanya di prod"
+    },
+    {
+      "id": "alur_terhubung",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: belum ada jalur yang hidup"
+    },
+    {
+      "id": "arsip_terisi",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: belum ada bucket arsip"
+    },
+    {
+      "id": "oidc_github",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: provider OIDC GitHub dengan audiens sts.amazonaws.com"
+    },
+    {
+      "id": "role_pipeline",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: role koma-123450022-pipeline hanya untuk repo:vanyysalsabila/cloud-computing:pull_request, repo:vanyysalsabila/cloud-computing:ref:refs/heads/main, repo:vanyysalsabila@178490090/cloud-computing@1447458569:pull_request, repo:vanyysalsabila@178490090/cloud-computing@1447458569:ref:refs/heads/main"
+    },
+    {
+      "id": "anggaran_lingkungan",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: budget belum ada atau saringan cost-center tidak cocok: dev, prod"
+    },
+    {
+      "id": "dlq_menangkap",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: DLQ prod kosong atau belum ada (koma kirim prod --rusak 1, tunggu ±2 menit)"
+    },
+    {
+      "id": "jejak_cloudtrail",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: CloudTrail: CreateEventSourceMapping20150331, CreateFunction20150331, CreateQueue, CreateTopic oleh role pipeline"
+    },
+    {
+      "id": "dikelola_kode",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: 0 resource m07 bertag managed-by=opentofu"
+    },
+    {
+      "id": "tag_pemilik",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: tag nim=123450022 dan kelompok=k01"
+    },
+    {
+      "id": "nama_konvensi",
+      "lulus": true,
+      "pesan": "dari potret aktif 2026-12-13T12:24:27Z; kini: nama diawali koma-123450022-m07-dev- atau koma-123450022-m07-prod-"
+    },
+    {
+      "id": "tanpa_instance_liar",
+      "lulus": true,
+      "pesan": "tidak ada instance tanpa tag managed-by"
+    },
+    {
+      "id": "diterapkan_pipeline",
+      "lulus": true,
+      "pesan": "dev dan prod pernah hidup bersamaan, seluruhnya diterapkan pipeline"
+    },
+    {
+      "id": "bersih_akhir",
+      "lulus": true,
+      "pesan": "potret terakhir: tanpa topik, antrean, fungsi, dan bucket m07"
+    }
+  ],
+  "ringkasan": {
+    "latihan_lulus": true,
+    "tugas_lulus": true,
+    "skor_latihan": 1.0
+  },
+  "riwayat": [
+    {
+      "waktu": "2026-12-02T06:38:15Z",
+      "aktif": true,
+      "instance": {},
+      "lingkungan": [
+        "dev"
+      ],
+      "fungsi": {
+        "koma-123450022-m07-dev-pengarsip": "arn:aws:lambda:ap-southeast-2:088146583391:function:koma-123450022-m07-dev-pengarsip"
+      },
+      "pipeline_semua": false,
+      "penerap": [
+        "lokal"
+      ],
+      "cek": {
+        "dua_lingkungan": false,
+        "label_wajib": true,
+        "rahasia_hanya_prod": true,
+        "alur_terhubung": true,
+        "arsip_terisi": true,
+        "oidc_github": false,
+        "role_pipeline": false,
+        "anggaran_lingkungan": false,
+        "dlq_menangkap": false,
+        "jejak_cloudtrail": false,
+        "dikelola_kode": true,
+        "tag_pemilik": true,
+        "nama_konvensi": true
+      }
+    },
+    {
+      "waktu": "2026-12-02T06:44:07Z",
+      "aktif": true,
+      "instance": {},
+      "lingkungan": [
+        "dev",
+        "prod"
+      ],
+      "fungsi": {
+        "koma-123450022-m07-dev-pengarsip": "arn:aws:lambda:ap-southeast-2:088146583391:function:koma-123450022-m07-dev-pengarsip",
+        "koma-123450022-m07-prod-pengarsip": "arn:aws:lambda:ap-southeast-2:088146583391:function:koma-123450022-m07-prod-pengarsip"
+      },
+      "pipeline_semua": false,
+      "penerap": [
+        "lokal"
+      ],
+      "cek": {
+        "dua_lingkungan": true,
+        "label_wajib": true,
+        "rahasia_hanya_prod": true,
+        "alur_terhubung": true,
+        "arsip_terisi": true,
+        "oidc_github": false,
+        "role_pipeline": false,
+        "anggaran_lingkungan": true,
+        "dlq_menangkap": false,
+        "jejak_cloudtrail": false,
+        "dikelola_kode": true,
+        "tag_pemilik": true,
+        "nama_konvensi": true
+      }
+    },
+    {
+      "waktu": "2026-12-02T07:23:16Z",
+      "aktif": true,
+      "instance": {},
+      "lingkungan": [
+        "dev",
+        "prod"
+      ],
+      "fungsi": {
+        "koma-123450022-m07-dev-pengarsip": "arn:aws:lambda:ap-southeast-2:088146583391:function:koma-123450022-m07-dev-pengarsip",
+        "koma-123450022-m07-prod-pengarsip": "arn:aws:lambda:ap-southeast-2:088146583391:function:koma-123450022-m07-prod-pengarsip"
+      },
+      "pipeline_semua": false,
+      "penerap": [
+        "lokal"
+      ],
+      "cek": {
+        "dua_lingkungan": true,
+        "label_wajib": true,
+        "rahasia_hanya_prod": true,
+        "alur_terhubung": true,
+        "arsip_terisi": true,
+        "oidc_github": true,
+        "role_pipeline": true,
+        "anggaran_lingkungan": true,
+        "dlq_menangkap": true,
+        "jejak_cloudtrail": false,
+        "dikelola_kode": true,
+        "tag_pemilik": true,
+        "nama_konvensi": true
+      }
+    },
+    {
+      "waktu": "2026-12-13T12:24:27Z",
+      "aktif": true,
+      "instance": {},
+      "lingkungan": [
+        "dev",
+        "prod"
+      ],
+      "fungsi": {
+        "koma-123450022-m07-dev-pengarsip": "arn:aws:lambda:ap-southeast-2:088146583391:function:koma-123450022-m07-dev-pengarsip",
+        "koma-123450022-m07-prod-pengarsip": "arn:aws:lambda:ap-southeast-2:088146583391:function:koma-123450022-m07-prod-pengarsip"
+      },
+      "pipeline_semua": true,
+      "penerap": [
+        "github-actions"
+      ],
+      "cek": {
+        "dua_lingkungan": true,
+        "label_wajib": true,
+        "rahasia_hanya_prod": true,
+        "alur_terhubung": true,
+        "arsip_terisi": true,
+        "oidc_github": true,
+        "role_pipeline": true,
+        "anggaran_lingkungan": true,
+        "dlq_menangkap": true,
+        "jejak_cloudtrail": true,
+        "dikelola_kode": true,
+        "tag_pemilik": true,
+        "nama_konvensi": true
+      }
+    },
+    {
+      "waktu": "2026-12-13T12:42:48Z",
+      "aktif": false,
+      "instance": {},
+      "lingkungan": [],
+      "fungsi": {},
+      "pipeline_semua": false,
+      "penerap": [],
+      "cek": {
+        "dua_lingkungan": false,
+        "label_wajib": false,
+        "rahasia_hanya_prod": true,
+        "alur_terhubung": false,
+        "arsip_terisi": false,
+        "oidc_github": true,
+        "role_pipeline": true,
+        "anggaran_lingkungan": false,
+        "dlq_menangkap": false,
+        "jejak_cloudtrail": true,
+        "dikelola_kode": false,
+        "tag_pemilik": false,
+        "nama_konvensi": false
+      }
+    }
+  ],
+  "tanda_tangan": null
+}

@@ -1,54 +1,32 @@
-# Jawaban Analisis — Modul 07 (draf)
+# Jawaban Analisis — Modul 07 (Tugas Individu)
 
 | Hal | Isi |
 |---|---|
-| Nama | |
-| NIM | |
-| Kelompok | `k0_` |
-| Kasus | |
+| Nama | Vany Salsabila Putri |
+| NIM | 123450022 |
+| Kelompok | `k01` |
+| Kasus | Klinik Sehat Lampung (KSL) |
 
-Draf ini ditulis sendiri, lalu disalin ke jendela **Soal analisis** pada **Tugas Individu — Modul 07** di Workbench. Bukti berasal dari pekerjaan Anda (`docs/m07/catatan-bukti.md`, `latihan-m07.md`, tautan run, bukti verifier) dan berkas kasus kelompok. Sebut kode bukti kasus (G1–G6, A1, H1–H6, O1) saat memakai faktanya, dan rujuk baris `K-07-*` bila relevan. Angka Sumatera Data di naskah adalah contoh, bukan angka kasus Anda.
+---
 
 ## Pertanyaan 1 — CMP sebagai kode
 
-| Fungsi CMP ([S] hlm. 270–274) | Sudah sebagai kode di modul ini (berkas) | Masih butuh platform |
-|---|---|---|
-| | | |
+Dari fungsi Cloud Management Platform (CMP) menurut Surianarayanan & Chelliah (2023, hlm. 270–274), fungsi yang sudah saya wujudkan sebagai kode di Modul 07 meliputi: (1) *Resource Provisioning & Orchestration* via modul `modules/antrean-arsip/` dan `stacks/m07-integrasi/`; (2) *Governance, Compliance & Policy Enforcement* lewat `validation`/`check` di `variables.tf`/`main.tf` dan gerbang `policy/m07.rego` pada `.github/workflows/m07.yml`; (3) *Monitoring & Auditing* lewat `aws_cloudwatch_log_group`, tag `penerap`/`run`, dan jejak CloudTrail (`CreateTopic`, `CreateQueue`, `CreateFunction20150331`); serta (4) *Cost Management & Metering* lewat `default_tags` (`cost-center`), `aws_budgets_budget.lingkungan`, dan `koma showback`. Sebaliknya, yang masih membutuhkan platform terdedikasi adalah portal swalayan (*self-service catalog*) bagi unit non-teknis, alur persetujuan perubahan bertingkat (*CAB/approval workflow*), serta penagihan lintas unit sungguhan (*chargeback* berbasis invoice dan tarif internal TI pada G5, bukan sekadar pelaporan *showback*). Merujuk G5 (private cloud Koma Lab + satu cloud publik GCP Jakarta) dan G6 (kekhawatiran *vendor lock-in* arsip 25 tahun serta biaya *egress*), bagian stack yang paling sulit dipindahkan ke penyedia lain adalah fungsi event-driven serverless dan integrasi IAM/ARN spesifik AWS (`aws_lambda_function` dengan `ReportBatchItemFailures` SQS, `aws_iam_role_policy`, dan `aws_budgets_budget`), sedangkan pola standar objek JSON di S3 jauh lebih portabel. Menurut Surianarayanan & Chelliah (hlm. 292–296) serta Morris (2025, hlm. 40–41, 60), lapisan abstraksi lintas penyedia (seperti modul generik yang menyembunyikan seluruh fitur native AWS/GCP) tidak sepadan dengan biayanya bagi KSL yang hanya memakai dua lingkungan terdefinisi (G5) dan tim TI kecil (14 orang, E6): abstraksi semacam itu menurunkan daya guna fitur spesifik (seperti redrive DLQ atau lifecycle) dan menambah kompleksitas perawatan; jauh lebih efektif membungkus penyedia lewat antarmuka modul internal (`modules/antrean-arsip/`) serta menjaga format arsip JSON terbuka agar mudah dimigrasikan tanpa biaya *lock-in* (G6).
 
-Bagian stack saya yang paling sulit dipindah ke penyedia lain, dengan G5 dan G6 kasus saya:
-
-Apakah lapisan abstraksi lintas penyedia sepadan dengan biayanya ([S] hlm. 292–296; Morris hlm. 40–41, 60):
+---
 
 ## Pertanyaan 2 — Satu kode, dua lingkungan, dan biaya yang bertuan
 
-Bukti kode sama dan state terpisah (key state, plan, tfvars):
+Bukti bahwa satu kode yang sama menghasilkan dua lingkungan dengan state terpisah terlihat pada `stacks/m07-integrasi/main.tf` yang memanggil `modules/antrean-arsip/` tanpa satu pun kondisi `if lingkungan == "prod"`. Seluruh perbedaan `dev` (`14` resource, `128 MB`, retensi `1` hari, tanpa DLQ, `CC-900`, `internal`, anggaran `$2`) dan `prod` (`15` resource, `256 MB`, retensi `7` hari, DLQ `-gagal`, `CC-210`, `rahasia`, anggaran `$5`) diatur lewat `env/dev.tfvars` vs `env/prod.tfvars`, sedangkan state dipisahkan melalui `env/dev.backend.hcl` (`key = "m07/dev.tfstate"`, `26.665` byte) dan `env/prod.backend.hcl` (`key = "m07/prod.tfstate"`, `28.551` byte) sebagaimana tercatat di `docs/m07/catatan-bukti.md` dan `K-07-001`. Menurut Morris (2025, hlm. 122–126), pola ini menghilangkan risiko *configuration drift* dan keusangan kode akibat salin-tempel folder terpisah per lingkungan (misalnya perbaikan keamanan di `dev` lupa disalin ke `prod`), namun memunculkan risiko *blast radius* perubahan kode bersama: kesalahan di `modules/antrean-arsip/` akan memengaruhi seluruh lingkungan saat diterapkan, dan butuh disiplin promosi versi/parameter agar perubahan uji di `dev` tidak langsung merusak `prod`. Terkait insiden G3 (tagihan cloud publik naik 55% tanpa pemilik), keluaran `koma showback` (`dev` → `CC-900` Platform TI bersama, `prod` → `CC-210` Keuangan dan Klaim, `Tak bertuan: 0`) membuktikan resource modul kini dapat ditelusuri ke pusat biaya G1; namun di AWS penelusuran tagihan penuh masih terhambat karena Resource Groups Tagging API tidak membaca IAM role, *Cost Allocation Tags* (`cost-center`) harus diaktifkan manual di konsol Billing, dan resource warisan seperti bucket `tfstate` atau kunci KMS lama (`m05`) masih muncul tak bertuan pada `koma showback semua`. Dari tiga lapis kontrol (Tabel 7.3), Lapis 1 (`validation` dan `check` di kode OpenTofu) paling mudah diakali oleh orang yang boleh mengubah kode karena blok `validation`/`check` dapat dihapus atau diedit di PR yang sama, sedangkan pipeline menutup celah itu lewat Lapis 3 (`policy/m07.rego` Conftest pada `Gerbang kebijakan` yang berjalan terpisah sebelum `Terapkan` di `.github/workflows/m07.yml`, ditambah tinjauan PR oleh rekan sesuai `TIM.md`).
 
-Risiko yang dihilangkan dan yang muncul dibandingkan *multi-environment stack* (Morris hlm. 122–126):
-
-Insiden biaya G3 kasus saya: dapatkah ditelusuri ke G1 sekarang, dan apa yang masih menghalanginya di AWS:
-
-Lapis kontrol yang paling mudah diakali, dan bagaimana pipeline menutupnya:
+---
 
 ## Pertanyaan 3 — Integrasi dan kegagalan
 
-Bukti D.1 dan D.2 (waktu, jumlah percobaan):
+Berdasarkan bukti uji D.1 dan D.2 (`docs/m07/latihan-m07.md` dan `catatan-bukti.md`), pengiriman 5 pesan sah + 1 pesan rusak menghasilkan pemrosesan berbeda di `prod` dan `dev`: pesan sah tetap diarsipkan tepat satu kali, sementara pesan rusak di `prod` (`messageId` `ff8b40e5-...` / `718d6742-...`) gagal dengan `field hilang: id_pesanan`, ditunggu selama `visibility_timeout_seconds = 30` detik, dicoba ulang tepat `3` kali (`13:44:49`, `13:45:19`, `13:45:49` WIB), lalu dipindahkan oleh `redrive_policy` (`maxReceiveCount = 3`) ke DLQ `koma-123450022-m07-prod-gagal` (`dlq_menangkap` = `1` pesan); sebaliknya di `dev` tanpa DLQ, pesan rusak (`25a4d8c9-...`) berulang terus-menerus setiap 30 detik. Hal ini menunjukkan jaminan *at-least-once delivery* pada antrean terdistribusi (Fehling dkk., 2014, hlm. 144–145): pesan tidak dihapus sebelum diproses sukses, dan dengan `ReportBatchItemFailures` hanya item rusak yang dikembalikan agar pesanan sah lain tidak ikut terulang (Brisals & Hedger, 2024, hlm. 153). Konsumen Lambda wajib *idempoten* — diwujudkan lewat kunci S3 deterministik `arsip/<YYYY-MM-DD>/<id_pesanan>.json` pada `pengarsip.py` — sehingga pengiriman ulang pesan yang sama menimpa kunci yang identik tanpa menimbulkan arsip ganda (`K-07-002`). Merujuk kasus KSL: bila sistem on-premises (`H1`: RME/laboratorium) tidak dapat menjangkau cloud selama satu hari (gangguan ISP `H6`), pesan gagal terkirim di sisi sumber atau harus ditampung oleh mekanisme *store-and-forward* lokal, sedangkan bila pesan sudah masuk ke topik/antrean `H3` lalu fungsi konsumen gagal sepanjang malam, antrean SQS menahannya selama `message_retention_seconds = 86400` detik (1 hari) atau memindahkannya ke DLQ `345600` detik (4 hari) sehingga RME lokal tetap berjalan dan laporan masih dalam toleransi keterlambatan maksimal 3 hari (`H6`). Tantangan integrasi (Surianarayanan & Chelliah, 2023, hlm. 310–312) yang paling relevan adalah tantangan **keamanan/kepatuhan dan operasional**: menjaga agar tidak ada identitas pasien keluar dari pusat data (`A1`, `H1`) dan memantau kegagalan asinkron tanpa kehilangan arsip. Selain itu, retensi S3 lab (`1` hari `dev`, `7` hari `prod` untuk efisiensi biaya sandbox `H4`) jauh lebih singkat dibanding kebutuhan retensi bisnis KSL yaitu **10 tahun** untuk ringkasan arsip (`H4`) dan **25 tahun** untuk rekam medis (`A2`).
 
-*At-least-once*, DLQ, dan konsumen idempoten (Fehling hlm. 144–145; Brisals & Hedger hlm. 153):
-
-Bila sistem on-premises (H1) tidak menjangkau cloud satu hari, atau fungsi gagal sepanjang malam (H3, H6):
-
-Tantangan integrasi paling relevan ([S] hlm. 310–312) dan retensi lab dibandingkan H4:
+---
 
 ## Pertanyaan 4 — Hanya lewat pipeline
 
-Bukti saya (tautan run yang ditahan, pesan gerbang, tag `penerap`, `jejak_cloudtrail`):
-
-Bagaimana pipeline mewujudkan *make changes using only the automated process* (Morris hlm. 247–249), dan insiden H6 kasus saya:
-
-| Jalan pintas | Kontrol yang mencegah | Kontrol yang hanya mendeteksi |
-|---|---|---|
-| `tofu apply` lokal dengan identitas `aws login` | | |
-| Role yang sama untuk pull request | | |
-| Merge PR yang gagal gerbang | | |
-
-Satu kontrol tambahan yang paling sepadan bagi kasus saya, dan biayanya:
+Bukti penerapan prinsip *make changes using only the automated process* (Morris, 2025, hlm. 247–249) terlihat dari alur penuh Bagian F pada repo `vanyysalsabila/cloud-computing`: ketika PR #1 (`https://github.com/vanyysalsabila/cloud-computing/pull/1`) mencoba menaikkan `timeout` Lambda menjadi `45` detik, run `https://github.com/vanyysalsabila/cloud-computing/actions/runs/49105146885` menahannya di langkah `Gerbang kebijakan (Conftest)` dengan pesan verbatim `FAIL - stacks/m07-integrasi/rencana.plan.json - m07 - module.jalur.aws_lambda_function.pengarsip: timeout Lambda melebihi batas 30 detik (terpasang 45 detik)` sehingga `Terapkan` dilewati (`0s`) dan PR ditutup tanpa merge. Sebaliknya, PR #2 (`https://github.com/vanyysalsabila/cloud-computing/pull/2`, run `49106628089`) yang mengubah `cost_center` `dev` menjadi `CC-900` lulus Conftest (`11 passed`) lalu diterapkan hanya lewat pipeline pada run `49106745451` (`dev`, `14 added`) dan `49107102238` (`prod`, `15 added`), meninggalkan tag `penerap=github-actions` (`diterapkan_pipeline` lulus) serta jejak CloudTrail `CreateTopic`, `CreateQueue`, `CreateFunction20150331`, `CreateEventSourceMapping20150331` oleh sesi role `koma-123450022-pipeline` (`jejak_cloudtrail` lulus). Dengan alur ini, insiden H6 (engineer mengganti lifecycle bucket dari konsol hingga 9 hari arsip terhapus) akan tercegah jika akses tulis manusia di konsol dicabut dan seluruh perubahan wajib lewat PR + gerbang kebijakan (`K-07-003`). Namun di akun praktikum saat ini masih ada tiga jalan pintas: (1) menjalankan `tofu apply` lokal atau klik konsol dengan identitas `aws login` (`AccountFullAccessRole`) — tidak ada kontrol pencegahan (*preventive*), hanya deteksi lewat tag `penerap=lokal`, drift `tofu plan`, dan CloudTrail; (2) `pull_request` dan `main` memakai role OIDC yang sama (`koma-123450022-pipeline` berhak tulis) — dicegah sebagian oleh `if: github.event_name != 'pull_request'` di `m07.yml`, namun orang yang boleh menyunting workflow di PR bisa mengeksploitasi token OIDC (`K-07-004`); serta (3) me-merge PR yang gagal gerbang bila *branch protection* belum wajib — hanya terdeteksi di status run PR/commit. Satu kontrol tambahan yang paling sepadan bagi KSL adalah **memisahkan role OIDC baca-saja (*read-only plan*) untuk `pull_request` dan role tulis khusus `environment: prod` dengan *required reviewers* + *branch protection* pada `main`** (serta *SCP/IAM boundary* yang memblokir ubah/hapus lifecycle S3 dari konsol manusia kecuali role pipeline), karena biayanya nol rupiah secara infrastruktur namun langsung menutup risiko utama H4 dan H6.
