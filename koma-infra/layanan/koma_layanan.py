@@ -110,7 +110,8 @@ def buat_handler(metrik: Metrik, versi: str, peran: str, penerbit: Penerbit):
                     self._kirim(kode, {"status": "ok"})
                 elif metode == "GET" and url.path == "/versi":
                     kode = 200
-                    self._kirim(kode, {"versi": versi, "peran": peran, "host": socket.gethostname()})
+                    self._kirim(kode, {"versi": versi, "peran": peran, "host": socket.gethostname(),
+                                       "build": "canary-8.1"})
                 elif metode == "GET" and url.path == "/hitung":
                     n = min(int(q.get("n", ["200000"])[0]), 5_000_000)
                     kode = 200
