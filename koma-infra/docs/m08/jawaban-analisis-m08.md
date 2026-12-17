@@ -2,10 +2,10 @@
 
 | Hal | Isi |
 |---|---|
-| Nama | |
-| NIM | |
-| Kelompok | `k0_` |
-| Kasus | |
+| Nama | Vany Salsabila Putri |
+| NIM | 123450022 |
+| Kelompok | `k01` |
+| Kasus | Klinik Sehat Lampung (KSL) |
 
 Draf ini ditulis sendiri, lalu disalin ke jendela **Soal analisis** pada **Tugas Individu — Modul 08** di Workbench. Bukti berasal dari pekerjaan Anda (`docs/m08/catatan-bukti.md`, `latihan-m08.md`, tautan run, bukti verifier) dan berkas kasus kelompok. Sebut kode bukti kasus (C1–C6, O1, E4, E5) saat memakai faktanya, dan rujuk baris `K-08-*` bila relevan.
 
@@ -13,30 +13,39 @@ Draf ini ditulis sendiri, lalu disalin ke jendela **Soal analisis** pada **Tugas
 
 | Aspek | ECS Fargate (modul ini) | Lambda (pengarsip) | Kubernetes terkelola (EKS) |
 |---|---|---|---|
-| Waktu siap dari nol (angka saya) | | | — |
-| Biaya saat sepi | | | |
-| Kendali dan beban operasional | | | |
+| Waktu siap dari nol (angka saya) | `tofu apply` `2m 35,43s` + `koma sehat` `22,6s` = **`2m 58,1s`** (`catatan-bukti.md`) | Ikut terbuat dalam stack yang sama (~`11 dtk` provisi fungsi di `tofu apply`; eksekusi *cold init* `268,98 ms`) | **—** (tidak diuji di lab; tipikal provisi control plane EKS + node group ~10–15 menit) |
+| Biaya saat sepi | Berjalan tetap minimal 1 task (`desired = 1`) 24/7 + tarif ALB tetap (sekitar $28–$32/bln penuh) | Hampir **$0** saat tidak ada pesan (dibayar per *invocation* & durasi ms; SQS poll tidak menagih durasi fungsi) | Tinggi & tetap (tarif control plane EKS ~$72/bln/klaster + node EC2/Fargate minimum) |
+| Kendali dan beban operasional | Sedang-rendah: tanpa kelola VM/node OS (`Fargate`), kendali task role, *circuit breaker*, & ALB bawaan AWS | Paling rendah (serverless penuh), namun terbatas durasi eksekusi, cold start, dan ikatan event AWS | Paling tinggi (`ResourceQuota` C5, CRD, mesh), namun butuh keahlian K8s & upgrade rutin |
 
-Komponen kasus saya yang sebaiknya di masing-masing platform (C1, C2, C6; Morris hlm. 231–236):
+**Komponen kasus saya yang sebaiknya di masing-masing platform (C1, C2, C6; Morris hlm. 231–236):**
+Berdasarkan pemisahan aplikasi KSL (**C1**) dan aturan serverless (**C6**), platform **container terkelola / ECS Fargate (atau klaster private cloud KSL untuk komponen RME)** paling tepat untuk **API pendaftaran & jadwal serta inti RME**, karena lalu lintas berlangsung terus-menerus (`90 req/dtk` normal dengan puncak Senin pagi `420 req/dtk` pada **C2**/**C3**), membutuhkan latensi stabil `p95 < 500 ms` (**E5**) tanpa gangguan *cold start*, dan API RME dilarang berjalan di serverless publik (**C6**, `K-08-002`). **Fungsi serverless (AWS Lambda / worker event-driven)** paling tepat untuk **pengirim notifikasi, pengiriman hasil lab, dan pengarsipan pesanan** (**C1**, terbukti di `modules/antrean-arsip`), karena sifatnya asinkron *bursty* — melonjak tajam `30.000 pesan/jam` tepat pukul `18.00` (**C2**, **C3**) namun sepi di jam lain sehingga biaya nol saat menganggur. Sementara **portal jadwal dokter yang berlabel publik** (**A1**, **C6**) paling tepat memakai **container tanpa cluster serverless publik (Cloud Run)** karena mudah *scale-to-zero* tanpa menyentuh data rekam medis. **Kubernetes (EKS/on-prem K8s)** baru layak dipakai bila kelak KSL harus menegakkan kuota ketat lintas 5 tim (**C5**) dan portabilitas multi-cloud dengan tim platform yang lebih besar daripada kondisi saat ini (**E6**, `K-08-004`).
 
 ## Pertanyaan 2 — Skala dan batasnya
 
-Data skala saya (Latihan 8.1 butir 1):
+**Data skala saya (Latihan 8.1 butir 1):**
+Pada uji beban ke API Fargate berukuran `kecil` (`0,25 vCPU`, `512 MiB`, `target_cpu = 50%`), `koma beban` Run 1 (`/hitung?n=300000`, 4 pekerja, 240 dtk) mencatat `2545` permintaan (`2` gagal, `p50 300 ms`, `p95 925 ms`, laju ~`10,4 req/dtk`), disusul Run 2 (`1910` permintaan, `10` gagal, `p50 480 ms`, `p95 873 ms`). CloudWatch mencatat utilisasi CPU melewati target 50% selama **3 titik data berurutan** (`54,53%` pukul `13:17 UTC`, `55,27%` pukul `13:18 UTC`, `59,13%` pukul `13:19 UTC`) sebelum `Application Auto Scaling` (`0014bb4e-f115-447c-972d-03998f9d50db`) menaikkan `desiredCount` menjadi `2` pada **`20:22:08 WIB`** dan task kedua sehat pada **`20:23:01 WIB`** (Potret 2 `skala_keluar` LULUS pukul `20:23:57 WIB`). Penundaan naik ~6 menit terjadi akibat jendela evaluasi 3 menit + waktu provisi task & health check ALB, sedangkan turun tertahan oleh jendela stabilitas 15 titik data + `scale_in_cooldown = 120` detik (`skala.tf`).
 
-Hitungan kapasitas untuk puncak C3 kasus saya dan batas C5:
+**Hitungan kapasitas untuk puncak C3 kasus saya dan batas C5:**
+Jika satu task `0,25 vCPU` hanya sanggup melayani ~`10,4 req/dtk` beban komputasi berat dengan `p95 = 925 ms` (melanggar **E5** `p95 < 500 ms`), maka puncak Senin pagi KSL sebesar **`420 req/detik`** (**C3**, naik **4,7×** dari `90 req/dtk` normal pada **C2**) akan membutuhkan ~`41` task (atau ~`50` task `0,5 vCPU` jika memakai headroom 50% agar `p95 < 500 ms` — memakan ~`25 vCPU` & `50 GiB` RAM, belum termasuk `30.000 pesan/jam` atau `8,33 pesan/dtk` pengingat pukul 18.00 & musim MCU 2.000 peserta/hari). Batas **C5** menyatakan cluster platform dibagi **5 tim** dengan kuota namespace setara lab: jika batas `skala_maks = 3` (seperti di `variables.tf`) dibiarkan, antrean akan menolak trafik saat puncak; sebaliknya tanpa kuota keras (*ResourceQuota*) per tim, satu lonjakan tim KSL dapat menyedot kuota 4 tim lain. Solusinya ialah menerapkan *scheduled scaling* 15 menit sebelum pukul `07.00` dan `18.00` WIB guna menghindari jeda reaktif 3–6 menit.
 
-Apa yang menjadi hambatan berikutnya setelah API diskalakan:
+**Apa yang menjadi hambatan berikutnya setelah API diskalakan:**
+Menambah replika API stateless hanyalah memindahkan *bottleneck* ke **hilir (downstream)** yang persisten: (1) **Database relasional RME 6,8 TB** (**S1**, **E3**), karena rata-rata 1 pembukaan rekam medis memicu **14 kueri database**, sehingga skala puluhan instance API akan segera menjenuhkan `max_connections`, kunci baris, dan IOPS disk DB RME; (2) **Kuota konkurensi & throughput SQS/Lambda serta batas panggilan VPN/mitra** (VPN broadband `20–50 Mbps` menuju 70 klinik & 2 lab, **E2**) bila worker pengirim notifikasi 30.000 pesan/jam menyala serentak; sehingga diperlukan *connection pooling* (PgBouncer/RDS Proxy), *read replica* untuk dasbor/kueri baca, dan *rate limiting* teratur di worker (`K-08-002`).
 
 ## Pertanyaan 3 — Canary dan keputusan promosi
 
-Distribusi versi saya (Latihan 8.1 butir 2) dan aturan rilis C4:
+**Distribusi versi saya (Latihan 8.1 butir 2) dan aturan rilis C4:**
+Pada uji `koma probe` (`240 detik`, interval `0,5 detik`) dengan `bobot_canary = 20%` (`8.0.0` vs `8.1.0`), tercatat `475` sampel total: `408` dijawab `8.0.0`, `60` dijawab `8.1.0`, dan `7` gagal (`503` transien pada detik `42,4–71,6` saat task canary baru menyala sebelum trafik beralih penuh pada `alih_pada_detik = 72,6`). Jika dihitung dari ~`330` sampel valid pasca-siap detik 72,6, porsi canary adalah **`18,18%`** (`60/330`), berada dalam 1 simpangan baku binomial ($\sigma \approx 2{,}20\%$). Merujuk aturan **C4** Klinik Sehat Lampung (**2 klinik percontohan ≈ `5%` trafik di luar jam sibuk pagi**, misalnya `11.00–15.00 WIB`), di produksi `bobot_canary` harus diset ke **`5`** (bukan `20%` saat jam sibuk 07.00–10.30 WIB) dan task canary dipastikan `healthy` *sebelum* listener mengalihkan bobot (`K-08-003`) agar tidak memunculkan error `503` transien seperti yang sempat terlihat di `probe-m08.json`.
 
-Kapan canary, blue-green (Modul 06), atau rolling update (Morris hlm. 381–382):
+**Kapan canary, blue-green (Modul 06), atau rolling update (Morris hlm. 381–382):**
+Menurut Morris (hlm. 381–382): (a) **Blue-green** (seperti Modul 06 pada pemindahan `biru → hijau` v0.9 ke `6.0.0`, jeda `0,0 dtk`) paling cocok untuk migrasi infrastruktur/arsitektur besar atau pemindahan seluruh armada 140 kios sekaligus ke versi target yang telah diuji penuh dan butuh *rollback* instan satu klik tanpa bercampurnya dua skema database; (b) **Canary** (`M08`) unggul untuk rilis fitur aplikasi rutin yang harus diverifikasi perilaku nyatanya pada sub-populasi kecil (`5%` **C4**) guna membatasi dampak (*blast radius*) jika terjadi bug; dan (c) **Rolling update** cocok untuk tambalan kecil kompatibel mundur ketika tidak cukup kapasitas infrastruktur ganda, meski kurang aman bagi KSL karena tidak memberi isolasi instan bila versi baru merusak latensi.
 
-Metrik dan ambang promosi atau rollback (O1, E5):
+**Metrik dan ambang promosi atau rollback (O1, E5):**
+Promosi otomatis/manual dari `5%` menjadi `100%` (menggunakan pola promosi dua langkah `alb.tf` agar listener melepas TG canary tanpa galat `ResourceInUse`, `K-08-003`) hanya dijalankan jika selama jendela pantau ≥ 15 menit seluruh SLO KSL terpenuhi: rasio HTTP `5xx` target group canary **`≤ 0,05%`** (**O1**), latensi **`p95 TargetResponseTime < 500 ms`** (**E5**, peringatan internal `> 300 ms`), dan kesegaran antrean SNS→SQS→Lambda **≤ 10 menit** (**O1**) dengan DLQ = `0`. Jika salah satu ambang dilampaui selama 1–2 menit, eksekusi *rollback* langsung dilakukan dengan menyetel `bobot_canary = 0` agar anggaran galat **21,6 menit/30 hari** (**E4**) tetap terjaga.
 
 ## Pertanyaan 4 — Bangun ulang dari nol
 
-Angka bangun ulang saya (destroy, apply, sampai sehat):
+**Angka bangun ulang saya (destroy, apply, sampai sehat):**
+Pada **Bagian E** (`docs/m08/catatan-bukti.md`), penghancuran menyeluruh `stacks/m08-layanan` (`33 resources destroyed`) berlangsung **`3 menit 47,49 detik`**, Potret 5 memverifikasi kondisi akun kosong pada `23:41:33 WIB`, lalu pembangunan ulang dari kode (`tofu apply`, `33 resources added` ke `8.1.0` stabil menghasilkan ALB baru akhiran `a541445f4cdf054e`) memakan waktu **`2 menit 35,43 detik`**, dan `koma sehat` mencapai HTTP `200 ok` dalam **`22,6 detik`**. Dengan demikian waktu **bangun ulang dari nol sampai sehat (`apply + sehat`) adalah `2 menit 58,1 detik`** (atau siklus penuh hancur-bangun-sehat **`6 menit 45,6 detik`**), diverifikasi oleh **Potret 6** (`bangun_ulang` **LULUS**, `pesanan_terarsip` **LULUS**). Angka sub-3-menit ini sangat jauh di bawah syarat pemulihan **≤ 4 jam (240 menit)** pada **P6**.
 
-Yang tidak ikut dibangun ulang dan akibatnya bagi pemulihan bencana (E4/O1; Morris hlm. 22–24, 383–385):
+**Yang tidak ikut dibangun ulang dan akibatnya bagi pemulihan bencana (E4/O1; Morris hlm. 22–24, 383–385):**
+Sebagaimana ditegaskan Morris (hlm. 22–24, 383–385) dan keputusan **`K-08-001` / `K-08-004`**, proses *rebuild* `stacks/m08-layanan` tidak membangun ulang lima elemen vital: (1) **repositori image ECR (`stacks/m08-registri`)** berisi `8.0.0` dan `8.1.0` yang dibangun pipeline `m08-image`; (2) **bucket remote state S3 (`m00-state`)**; (3) **identitas akun fondasi (`m00-verifier`, `m00-pipeline`, `m00-pagar`)**; serta (4) **data persisten** — yaitu seluruh objek arsip JSON di bucket S3 dan pesan aktif di antrean SQS yang ikut musnah saat `m08-layanan` dihancurkan. Akibatnya terhadap pemulihan bencana (**E4**, **O1**): pertama, *RTO* komputasi memang sangat cepat (`~3 menit`), tetapi *Recovery Point Objective (RPO)* data akan **hilang** jika bucket S3/antrean produksi berada di dalam stack yang sama dengan komputasi saat terjadi bencana atau penghapusan tak disengaja (**H6**); kedua, bila registri ECR (`m08-registri`) ikut rusak atau region `ap-southeast-2` jatuh total, `tofu apply` akan langsung berhenti pada `data.aws_ecr_image` karena image tidak ada. Oleh sebab itu, di produksi KSL stack **data persisten (S3 arsip ber-Cross-Region Replication + Object Lock, database RME S1) dan replikasi registri image wajib dipisah dari stack komputasi** agar bangun ulang layanan hanya mengganti lapisan *stateless* tanpa pernah menyentuh data rekam medis 25 tahun (**A2**).
